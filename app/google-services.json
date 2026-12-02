@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "340203151660",
+    "project_id": "jarvis-f05e4",
+    "storage_bucket": "jarvis-f05e4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:340203151660:android:4193f047dc4c653b2a8c89",
+        "android_client_info": {
+          "package_name": "br.com.jarvis"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCXkKyYIgibqwneqCTyGxPbuFZinNySyAo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
