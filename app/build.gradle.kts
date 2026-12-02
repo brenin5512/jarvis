@@ -5,6 +5,20 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+import java.util.Base64
+
+// Recupera a chave armazenada nos GitHub Secrets.
+val keystoreBase64 = System.getenv("JARVIS_KEYSTORE_BASE64")
+
+val keystoreFile = rootProject.file("app/jarvis-release.jks")
+
+if (!keystoreBase64.isNullOrBlank()) {
+    keystoreFile.parentFile.mkdirs()
+    keystoreFile.writeBytes(
+        Base64.getDecoder().decode(keystoreBase64)
+    )
+}
+
 android {
     namespace = "br.com.jarvis"
     compileSdk = 36
@@ -16,6 +30,23 @@ android {
 
         versionCode = 1
         versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = keystoreFile
+            storePassword = System.getenv("JARVIS_STORE_PASSWORD") ?: ""
+            keyAlias = "jarvis"
+            keyPassword = System.getenv("JARVIS_KEY_PASSWORD") ?: ""
+            storeType = "JKS"
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
 
     buildFeatures {
