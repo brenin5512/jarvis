@@ -253,7 +253,7 @@ private fun SpaceBackground(
 
 /* =========================================
    NÚCLEO RGB
-   Gradiente diagonal contínuo
+   ESPECTRO COMPLETO E CONTÍNUO
    Inferior esquerdo → superior direito
 ========================================= */
 
@@ -266,8 +266,8 @@ fun TriangleCore(
         label = "RGB Core Animation"
     )
 
-    // Uma volta completa do gradiente em 40 segundos.
-    // Movimento contínuo, sem inversão.
+    // Fluxo contínuo de 40 segundos.
+    // Não existe movimento de retorno.
     val movement by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -281,14 +281,25 @@ fun TriangleCore(
         label = "RGB Diagonal Flow"
     )
 
+    // Espectro RGB ampliado.
+    // A primeira e a última cor são iguais
+    // para eliminar emendas na repetição.
     val colorStops = arrayOf(
 
-        0.00f to Color(0xFF005AFF),
-        0.20f to Color(0xFF6400FF),
-        0.40f to Color(0xFFFF00BE),
-        0.60f to Color(0xFFFF2846),
-        0.80f to Color(0xFFFF9600),
-        1.00f to Color(0xFF00DCFF)
+        0.000f to Color(0xFF005AFF),
+        0.083f to Color(0xFF263DFF),
+        0.166f to Color(0xFF6400FF),
+        0.250f to Color(0xFFAD00FF),
+        0.333f to Color(0xFFFF00D4),
+        0.416f to Color(0xFFFF006F),
+        0.500f to Color(0xFFFF1838),
+        0.583f to Color(0xFFFF5630),
+        0.666f to Color(0xFFFF9600),
+        0.750f to Color(0xFFFFD000),
+        0.833f to Color(0xFF8CFF00),
+        0.916f to Color(0xFF00EBAA),
+        0.958f to Color(0xFF00DCFF),
+        1.000f to Color(0xFF005AFF)
     )
 
     Canvas(modifier = modifier) {
@@ -299,14 +310,13 @@ fun TriangleCore(
         val left = (size.width - triangleWidth) / 2f
         val top = (size.height - triangleHeight) / 2f
 
-        // Deslocamento diagonal do gradiente
+        // Movimento diagonal preservado.
         val diagonalMovement = Offset(
             x = triangleWidth * movement,
             y = -triangleHeight * movement
         )
 
-        // Gradiente orientado do canto inferior esquerdo
-        // para o canto superior direito.
+        // Gradiente diagonal com espectro RGB completo.
         val gradient = Brush.linearGradient(
             colorStops = colorStops,
 
@@ -323,7 +333,7 @@ fun TriangleCore(
             tileMode = TileMode.Repeated
         )
 
-        // Geometria do triângulo
+        // Geometria original do triângulo.
         val triangle = Path().apply {
 
             moveTo(
@@ -362,7 +372,7 @@ fun TriangleCore(
             )
         )
 
-        // Preenchimento RGB sem bordas ou divisões
+        // Preenchimento RGB contínuo.
         clipPath(triangle) {
 
             drawRect(
