@@ -9,7 +9,7 @@ on:
 
 jobs:
   build:
-    name: Compile JARVIS APK
+    name: Compile Signed JARVIS APK
 
     runs-on: ubuntu-latest
 
@@ -37,12 +37,24 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Compile APK
-        run: gradle :app:assembleDebug
+      - name: Compile Signed APK
+        env:
+          JARVIS_STORE_PASSWORD: ${{ secrets.JARVIS_STORE_PASSWORD }}
+          JARVIS_KEY_PASSWORD: ${{ secrets.JARVIS_KEY_PASSWORD }}
+          JARVIS_KEYSTORE_BASE64: ${{ secrets.JARVIS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$JARVIS_STORE_PASSWORD" ] || \
+             [ -z "$JARVIS_KEY_PASSWORD" ] || \
+             [ -z "$JARVIS_KEYSTORE_BASE64" ]; then
+            echo "Erro: secrets de assinatura ausentes."
+            exit 1
+          fi
 
-      - name: Upload APK
+          gradle :app:assembleRelease
+
+      - name: Upload Signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: JARVIS-Mobile-0.1.0
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: JARVIS-Mobile-Assinado
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
