@@ -82,4 +82,5 @@ dependencies {
     implementation("com.google.firebase:firebase-ai")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation("com.google.firebase:firebase-appcheck-debug")
 }
