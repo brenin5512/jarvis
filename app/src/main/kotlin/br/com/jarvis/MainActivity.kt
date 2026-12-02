@@ -1,9 +1,9 @@
+
 package br.com.jarvis
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -12,11 +12,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -24,29 +22,35 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = android.graphics.Color.rgb(5, 7, 11)
-        window.navigationBarColor = android.graphics.Color.rgb(5, 7, 11)
+        window.statusBarColor = android.graphics.Color.rgb(3, 4, 10)
+        window.navigationBarColor = android.graphics.Color.rgb(3, 4, 10)
 
         setContent {
             MaterialTheme {
@@ -61,95 +65,197 @@ fun JarvisInterface() {
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = Color(0xFF05070B)
+        color = Color(0xFF03040A)
     ) {
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF05070B))
-                .padding(28.dp),
-
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+                .background(Color(0xFF03040A))
         ) {
 
-            Spacer(modifier = Modifier.height(20.dp))
+            val stageSize = minOf(maxWidth * 0.75f, 380.dp)
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+            // UNIVERSO ESPACIAL
+            SpaceBackground(
+                modifier = Modifier.fillMaxSize()
+            )
 
-                Text(
-                    text = "J.A.R.V.I.S.",
-                    color = Color.White,
-                    fontSize = 29.sp,
-                    fontWeight = FontWeight.Light,
-                    letterSpacing = 8.sp
-                )
+            // TÍTULO SUPERIOR
+            Text(
+                text = "UNIVERSO RGB",
+                color = Color(0xFFB9C7E8),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Light,
+                letterSpacing = 7.sp,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = maxHeight * 0.08f)
+            )
 
-                Spacer(modifier = Modifier.height(9.dp))
+            // NÚCLEO RGB CENTRAL
+            TriangleCore(
+                modifier = Modifier
+                    .size(stageSize)
+                    .align(Alignment.Center)
+            )
 
-                Text(
-                    text = "PERSONAL ASSISTANT",
-                    color = Color(0xFF7E899A),
-                    fontSize = 10.sp,
-                    letterSpacing = 4.sp
-                )
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-
-                TriangleCore(
-                    modifier = Modifier.size(250.dp)
-                )
-
-                Spacer(modifier = Modifier.height(42.dp))
-
-                Text(
-                    text = "Olá, Senhor.",
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Light
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = "Aguardando inicialização dos sistemas.",
-                    color = Color(0xFF8994A5),
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-
-                Text(
-                    text = "NÚCLEO EM DESENVOLVIMENTO",
-                    color = Color(0xFF687586),
-                    fontSize = 9.sp,
-                    letterSpacing = 2.sp
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = "JARVIS MOBILE  •  VERSÃO 0.1.0",
-                    color = Color(0xFF465263),
-                    fontSize = 9.sp,
-                    letterSpacing = 1.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
+            // LEGENDA INFERIOR
+            Text(
+                text = "NÚCLEO RGB · FLUXO CONTÍNUO",
+                color = Color(0xFF8795B5),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Light,
+                letterSpacing = 5.sp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = maxHeight * 0.09f)
+            )
         }
     }
 }
+
+/* =========================================
+   UNIVERSO E ESTRELAS
+========================================= */
+
+private data class Star(
+    val x: Float,
+    val y: Float,
+    val size: Float,
+    val phase: Float
+)
+
+@Composable
+private fun SpaceBackground(
+    modifier: Modifier = Modifier
+) {
+
+    var stars by remember {
+        mutableStateOf<List<Star>>(emptyList())
+    }
+
+    var previousSize by remember {
+        mutableStateOf(IntSize.Zero)
+    }
+
+    val transition = rememberInfiniteTransition(
+        label = "Universe Animation"
+    )
+
+    val time by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = 8000,
+                easing = LinearEasing
+            ),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "Star Twinkle"
+    )
+
+    Canvas(
+        modifier = modifier.onSizeChanged { measured ->
+
+            if (measured != previousSize) {
+
+                previousSize = measured
+
+                val total = (
+                    measured.width.toLong() *
+                    measured.height.toLong() / 1800L
+                ).toInt().coerceAtLeast(100)
+
+                stars = List(total) {
+
+                    Star(
+                        x = Random.nextFloat() * measured.width,
+                        y = Random.nextFloat() * measured.height,
+                        size = Random.nextFloat() * 1.5f,
+                        phase = Random.nextFloat() *
+                            (2.0 * PI).toFloat()
+                    )
+                }
+            }
+        }
+    ) {
+
+        // Fundo espacial
+        drawRect(Color(0xFF03040A))
+
+        // Nebulosa central
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0x382C2441),
+                    Color.Transparent
+                ),
+                center = Offset(
+                    size.width * 0.5f,
+                    size.height * 0.48f
+                ),
+                radius = size.maxDimension * 0.65f
+            )
+        )
+
+        // Iluminação azul
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0x19004678),
+                    Color.Transparent
+                ),
+                center = Offset(
+                    size.width * 0.20f,
+                    size.height * 0.20f
+                ),
+                radius = size.maxDimension * 0.55f
+            )
+        )
+
+        // Iluminação violeta
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0x19640078),
+                    Color.Transparent
+                ),
+                center = Offset(
+                    size.width * 0.80f,
+                    size.height * 0.75f
+                ),
+                radius = size.maxDimension * 0.55f
+            )
+        )
+
+        // Estrelas com brilho pulsante
+        stars.forEach { star ->
+
+            val opacity =
+                0.25f +
+                abs(sin(time + star.phase)) * 0.75f
+
+            drawCircle(
+                color = Color(0xFFDCEBFF).copy(
+                    alpha = opacity
+                ),
+                radius = star.size,
+                center = Offset(
+                    star.x,
+                    star.y
+                )
+            )
+        }
+    }
+}
+
+/* =========================================
+   NÚCLEO RGB
+   Gradiente diagonal contínuo
+   Inferior esquerdo → superior direito
+========================================= */
 
 @Composable
 fun TriangleCore(
@@ -157,102 +263,110 @@ fun TriangleCore(
 ) {
 
     val transition = rememberInfiniteTransition(
-        label = "Jarvis RGB"
+        label = "RGB Core Animation"
     )
 
-    val rotation by transition.animateFloat(
+    // Uma volta completa do gradiente em 40 segundos.
+    // Movimento contínuo, sem inversão.
+    val movement by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 360f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(
-                durationMillis = 9000,
+                durationMillis = 40000,
                 easing = LinearEasing
             ),
             repeatMode = RepeatMode.Restart
         ),
-        label = "Rotation"
+        label = "RGB Diagonal Flow"
     )
 
-    val pulse by transition.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 1800,
-                easing = FastOutSlowInEasing
-            ),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "Pulse"
+    val colorStops = arrayOf(
+
+        0.00f to Color(0xFF005AFF),
+        0.20f to Color(0xFF6400FF),
+        0.40f to Color(0xFFFF00BE),
+        0.60f to Color(0xFFFF2846),
+        0.80f to Color(0xFFFF9600),
+        1.00f to Color(0xFF00DCFF)
     )
 
     Canvas(modifier = modifier) {
 
-        val center = Offset(
-            x = size.width / 2f,
-            y = size.height / 2f
+        val triangleWidth = size.width * 0.82f
+        val triangleHeight = size.height * 0.82f
+
+        val left = (size.width - triangleWidth) / 2f
+        val top = (size.height - triangleHeight) / 2f
+
+        // Deslocamento diagonal do gradiente
+        val diagonalMovement = Offset(
+            x = triangleWidth * movement,
+            y = -triangleHeight * movement
         )
 
-        val radius = size.minDimension * 0.40f
+        // Gradiente orientado do canto inferior esquerdo
+        // para o canto superior direito.
+        val gradient = Brush.linearGradient(
+            colorStops = colorStops,
 
+            start = Offset(
+                left,
+                top + triangleHeight
+            ) + diagonalMovement,
+
+            end = Offset(
+                left + triangleWidth,
+                top
+            ) + diagonalMovement,
+
+            tileMode = TileMode.Repeated
+        )
+
+        // Geometria do triângulo
         val triangle = Path().apply {
 
             moveTo(
-                center.x,
-                center.y - radius
+                left + triangleWidth * 0.50f,
+                top + triangleHeight * 0.03f
             )
 
             lineTo(
-                center.x + radius * 0.88f,
-                center.y + radius * 0.58f
+                left + triangleWidth * 0.97f,
+                top + triangleHeight * 0.90f
             )
 
             lineTo(
-                center.x - radius * 0.88f,
-                center.y + radius * 0.58f
+                left + triangleWidth * 0.03f,
+                top + triangleHeight * 0.90f
             )
 
             close()
         }
 
-        val rgbBrush = Brush.sweepGradient(
-            colors = listOf(
-                Color(0xFF00E5FF),
-                Color(0xFF8A2BE2),
-                Color(0xFFFF00AA),
-                Color(0xFF00FF88),
-                Color(0xFF00E5FF)
-            ),
-            center = center
+        // Iluminação externa ciano
+        drawPath(
+            path = triangle,
+            color = Color(0xFF00DCFF).copy(alpha = 0.13f),
+            style = Stroke(
+                width = 26.dp.toPx()
+            )
         )
 
-        withTransform({
-            rotate(
-                degrees = rotation,
-                pivot = center
+        // Iluminação externa violeta
+        drawPath(
+            path = triangle,
+            color = Color(0xFF8200FF).copy(alpha = 0.10f),
+            style = Stroke(
+                width = 40.dp.toPx()
             )
-        }) {
+        )
 
-            drawPath(
-                path = triangle,
-                brush = rgbBrush,
-                alpha = pulse * 0.22f,
-                style = Stroke(
-                    width = 19.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
-            )
+        // Preenchimento RGB sem bordas ou divisões
+        clipPath(triangle) {
 
-            drawPath(
-                path = triangle,
-                brush = rgbBrush,
-                alpha = pulse,
-                style = Stroke(
-                    width = 5.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
+            drawRect(
+                brush = gradient
             )
         }
     }
