@@ -1,11 +1,11 @@
 
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-
-import java.util.Base64
 
 // Recupera a chave armazenada nos GitHub Secrets.
 val keystoreBase64 = System.getenv("JARVIS_KEYSTORE_BASE64")
