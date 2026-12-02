@@ -1,0 +1,47 @@
+
+name: Gerar chave permanente JARVIS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gerar-chave:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gerar chave de assinatura
+        env:
+          STORE_PASSWORD: ${{ secrets.JARVIS_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.JARVIS_KEY_PASSWORD }}
+        run: |
+          if [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Secrets de assinatura não encontrados."
+            exit 1
+          fi
+
+          keytool -genkeypair -v \
+            -keystore jarvis-release.jks \
+            -storetype JKS \
+            -storepass "$STORE_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            -alias jarvis \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=JARVIS, OU=Mobile, O=JARVIS, L=Caraguatatuba, ST=Sao Paulo, C=BR"
+
+      - name: Publicar arquivo da chave
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-keystore
+          path: jarvis-release.jks
+          retention-days: 30
