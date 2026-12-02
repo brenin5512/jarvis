@@ -1,4 +1,3 @@
-
 package br.com.jarvis
 
 import android.Manifest
@@ -59,10 +58,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.google.firebase.Firebase
-import com.google.firebase.ai.GenerativeBackend
-import com.google.firebase.ai.Tool
+import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.ai.type.Tool
 import com.google.firebase.ai.ai
+import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
+import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 import java.util.Locale
@@ -73,7 +74,6 @@ import kotlin.random.Random
 
 import android.util.Log
 
-import com.google.firebase.Firebase as FirebaseSDK
 
 class MainActivity : ComponentActivity() {
 
@@ -84,10 +84,11 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.rgb(3, 4, 10)
 
         // Inicialização do Firebase e App Check para testes.
+        // O provedor Debug deve ser usado somente durante desenvolvimento/testes.
         try {
-            FirebaseSDK.initialize(context = this)
+            FirebaseApp.initializeApp(this)
 
-            FirebaseSDK.appCheck.installAppCheckProviderFactory(
+            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                 DebugAppCheckProviderFactory.getInstance()
             )
 
@@ -357,7 +358,7 @@ fun JarvisInterface() {
                                 append(
                                     """
 
-                                   
+
 
                                     Analise o conteúdo público desta página:
                                     $completeUrl
