@@ -9,6 +9,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -38,6 +39,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,11 +58,22 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeBackend
+import com.google.firebase.ai.Tool
+import com.google.firebase.ai.ai
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
+import kotlinx.coroutines.launch
+import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.random.Random
+
+import android.util.Log
+
+import com.google.firebase.Firebase as FirebaseSDK
 
 class MainActivity : ComponentActivity() {
 
@@ -68,6 +82,22 @@ class MainActivity : ComponentActivity() {
 
         window.statusBarColor = android.graphics.Color.rgb(3, 4, 10)
         window.navigationBarColor = android.graphics.Color.rgb(3, 4, 10)
+
+        // Inicialização do Firebase e App Check para testes.
+        try {
+            FirebaseSDK.initialize(context = this)
+
+            FirebaseSDK.appCheck.installAppCheckProviderFactory(
+                DebugAppCheckProviderFactory.getInstance()
+            )
+
+        } catch (exception: Exception) {
+            Log.e(
+                "JARVIS_FIREBASE",
+                "Falha ao inicializar Firebase App Check",
+                exception
+            )
+        }
 
         setContent {
             MaterialTheme {
@@ -81,6 +111,7 @@ class MainActivity : ComponentActivity() {
 fun JarvisInterface() {
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var isListening by remember {
         mutableStateOf(false)
@@ -107,12 +138,42 @@ fun JarvisInterface() {
         mutableStateOf("")
     }
 
+    var responseText by remember {
+        mutableStateOf("")
+    }
+
+    var isThinking by remember {
+        mutableStateOf(false)
+    }
+
+    var speechEnabled by remember {
+        mutableStateOf(true)
+    }
+
     var ttsReady by remember {
         mutableStateOf(false)
     }
 
     var textToSpeech by remember {
         mutableStateOf<TextToSpeech?>(null)
+    }
+
+    // Modelo Gemini com ferramenta de leitura de URLs.
+    val generativeModel = remember {
+
+        Firebase.ai(
+            backend = GenerativeBackend.googleAI()
+        ).generativeModel(
+            modelName = "gemini-3.8-flash",
+            tools = listOf(
+                Tool.urlContext()
+            )
+        )
+    }
+
+    // Sessão de conversa para manter o contexto.
+    val chat = remember(generativeModel) {
+        generativeModel.startChat()
     }
 
     // Inicialização da voz do JARVIS.
@@ -128,9 +189,44 @@ fun JarvisInterface() {
                     Locale("pt", "BR")
                 )
 
-                ttsReady =
+                if (
                     languageResult != TextToSpeech.LANG_MISSING_DATA &&
                     languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+                ) {
+
+                    // Preferência por voz masculina brasileira.
+                    val availableVoices = engine.voices ?: emptySet()
+
+                    val brazilianVoices = availableVoices.filter {
+                        it.locale.language == "pt" &&
+                        it.locale.country.equals("BR", ignoreCase = true)
+                    }
+
+                    val maleVoice = brazilianVoices.firstOrNull { voice ->
+
+                        val voiceName = voice.name.lowercase(Locale.ROOT)
+
+                        voiceName.contains("male") ||
+                        voiceName.contains("mascul") ||
+                        voiceName.contains("homem")
+                    }
+
+                    if (maleVoice != null) {
+                        engine.voice = maleVoice
+                    }
+
+                    // Tom mais grave como alternativa.
+                    engine.setPitch(0.82f)
+                    engine.setSpeechRate(0.94f)
+
+                    ttsReady = true
+
+                } else {
+                    ttsReady = false
+                }
+
+            } else {
+                ttsReady = false
             }
         }
 
@@ -153,6 +249,168 @@ fun JarvisInterface() {
             null
         }
     }
+
+    // Função para falar a resposta.
+    val speakResponse: (String) -> Unit = { message ->
+
+        if (speechEnabled && ttsReady) {
+
+            textToSpeech?.speak(
+                message,
+                TextToSpeech.QUEUE_FLUSH,
+                null,
+                "jarvis_response"
+            )
+        }
+    }
+
+    // Interpretação das mensagens recebidas.
+    val processMessage: (String) -> Unit = { message ->
+
+        val normalized = Normalizer.normalize(
+            message.lowercase(Locale.ROOT),
+            Normalizer.Form.NFD
+        ).replace("\\p{Mn}+".toRegex(), "")
+
+        when {
+
+            normalized.contains("fique em silencio") ||
+            normalized.contains("fique quieto") ||
+            normalized.contains("pare de falar") ||
+            normalized == "silencio" ||
+            normalized == "quiet" -> {
+
+                speechEnabled = false
+                textToSpeech?.stop()
+
+                responseText = "Modo silencioso ativado."
+                status = "MODO SILENCIOSO"
+            }
+
+            normalized.contains("volte a falar") ||
+            normalized.contains("voltar a falar") ||
+            normalized.contains("pode falar") ||
+            normalized.contains("reative a voz") ||
+            normalized == "voltar" -> {
+
+                speechEnabled = true
+
+                responseText = "Modo de voz reativado."
+                status = "VOZ ATIVADA"
+
+                speakResponse("Modo de voz reativado.")
+            }
+
+            else -> {
+
+                scope.launch {
+
+                    isThinking = true
+                    status = "CONSULTANDO GEMINI..."
+                    responseText = ""
+
+                    try {
+
+                        val urlRegex = Regex(
+                            """(?i)\b(?:https?://|www\.)[^\s]+|(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/[^\s]*)?"""
+                        )
+
+                        val detectedUrl = urlRegex
+                            .find(message)
+                            ?.value
+                            ?.trimEnd('.', ',', '!', '?', ')', ']')
+
+                        val completeUrl = detectedUrl?.let {
+
+                            when {
+                                it.startsWith("https://", true) ||
+                                it.startsWith("http://", true) -> it
+
+                                else -> "https://$it"
+                            }
+                        }
+
+                        val prompt = buildString {
+
+                            append(
+                                """
+                                Você é JARVIS, um assistente pessoal inteligente.
+                                Sua personalidade é formal, educada, objetiva e natural.
+                                Você conversa em português brasileiro.
+                                Responda diretamente ao que o usuário perguntar.
+                                Explique assuntos com clareza e profundidade adequada.
+                                Quando solicitado, produza resumos históricos,
+                                descrições, explicações, comparações e análises.
+                                Não invente informações.
+                                Se não souber algo, admita a limitação.
+                                Não repita simplesmente a pergunta do usuário.
+                                Não diga que acessou uma página se não conseguiu
+                                recuperar o conteúdo dela.
+                                """.trimIndent()
+                            )
+
+                            append("\n\nPedido do usuário: ")
+                            append(message)
+
+                            if (completeUrl != null) {
+
+                                append(
+                                    """
+
+                                   
+
+                                    Analise o conteúdo público desta página:
+                                    $completeUrl
+
+                                    Descreva o objetivo do site, seu conteúdo,
+                                    seus serviços ou produtos, sua finalidade
+                                    e as informações mais importantes.
+                                    Baseie a análise no conteúdo recuperado
+                                    da página. Se não conseguir acessá-la,
+                                    informe isso claramente.
+                                    """.trimIndent()
+                                )
+                            }
+                        }
+
+                        val result = chat.sendMessage(prompt)
+
+                        val answer = result.text
+                            ?.trim()
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "Não consegui formular uma resposta neste momento."
+
+                        responseText = answer
+                        status = "RESPOSTA RECEBIDA"
+
+                        speakResponse(answer)
+
+                    } catch (exception: Exception) {
+
+                        Log.e(
+                            "JARVIS_GEMINI",
+                            "Erro ao consultar Gemini",
+                            exception
+                        )
+
+                        val errorMessage =
+                            "Não consegui acessar minha inteligência artificial. " +
+                            "Verifique sua conexão com a internet e a configuração do Firebase."
+
+                        responseText = errorMessage
+                        status = "ERRO NA CONSULTA"
+
+                        speakResponse(errorMessage)
+
+                    } finally {
+                        isThinking = false
+                    }
+                }
+            }
+        }
+    }
+
+    val currentProcessMessage by rememberUpdatedState(processMessage)
 
     // Configuração do reconhecimento de fala.
     DisposableEffect(speechRecognizer) {
@@ -182,6 +440,7 @@ fun JarvisInterface() {
                 isListening = false
 
                 status = when (error) {
+
                     SpeechRecognizer.ERROR_NO_MATCH ->
                         "NÃO ENTENDI. TENTE NOVAMENTE."
 
@@ -214,14 +473,7 @@ fun JarvisInterface() {
                     recognizedText = result
                     status = "COMANDO RECEBIDO"
 
-                    if (ttsReady) {
-                        textToSpeech?.speak(
-                            "Entendido. Você disse: $result",
-                            TextToSpeech.QUEUE_FLUSH,
-                            null,
-                            "jarvis_response"
-                        )
-                    }
+                    currentProcessMessage(result)
 
                 } else {
                     status = "NÃO FOI POSSÍVEL RECONHECER."
@@ -361,10 +613,11 @@ fun JarvisInterface() {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(
-                        bottom = maxHeight * 0.055f
+                        horizontal = 22.dp,
+                        vertical = maxHeight * 0.035f
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
 
                 Text(
@@ -372,7 +625,7 @@ fun JarvisInterface() {
                     color = Color(0xFFB9C7E8),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Light,
-                    letterSpacing = 3.sp
+                    letterSpacing = 2.sp
                 )
 
                 if (recognizedText.isNotBlank()) {
@@ -381,11 +634,24 @@ fun JarvisInterface() {
                         text = recognizedText,
                         color = Color(0xFF8795B5),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Light
+                        fontWeight = FontWeight.Light,
+                        maxLines = 2
+                    )
+                }
+
+                if (responseText.isNotBlank()) {
+
+                    Text(
+                        text = responseText,
+                        color = Color(0xFFD6DDF0),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Light,
+                        maxLines = 5
                     )
                 }
 
                 Button(
+                    enabled = !isThinking,
                     onClick = {
 
                         if (isListening) {
@@ -410,10 +676,10 @@ fun JarvisInterface() {
                 ) {
 
                     Text(
-                        text = if (isListening) {
-                            "INTERROMPER ESCUTA"
-                        } else {
-                            "FALAR COM JARVIS"
+                        text = when {
+                            isThinking -> "JARVIS ESTÁ PENSANDO..."
+                            isListening -> "INTERROMPER ESCUTA"
+                            else -> "FALAR COM JARVIS"
                         },
                         letterSpacing = 1.5.sp
                     )
