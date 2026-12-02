@@ -1,9 +1,18 @@
 
 package br.com.jarvis
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -12,15 +21,20 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,11 +48,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntSize
+import androidx.core.content.ContextCompat
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -63,6 +80,258 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun JarvisInterface() {
 
+    val context = LocalContext.current
+
+    var isListening by remember {
+        mutableStateOf(false)
+    }
+
+    var hasPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    var pendingStart by remember {
+        mutableStateOf(false)
+    }
+
+    var status by remember {
+        mutableStateOf("PRONTO")
+    }
+
+    var recognizedText by remember {
+        mutableStateOf("")
+    }
+
+    var ttsReady by remember {
+        mutableStateOf(false)
+    }
+
+    var textToSpeech by remember {
+        mutableStateOf<TextToSpeech?>(null)
+    }
+
+    // Inicialização da voz do JARVIS.
+    DisposableEffect(context) {
+
+        lateinit var engine: TextToSpeech
+
+        engine = TextToSpeech(context) { result ->
+
+            if (result == TextToSpeech.SUCCESS) {
+
+                val languageResult = engine.setLanguage(
+                    Locale("pt", "BR")
+                )
+
+                ttsReady =
+                    languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                    languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+            }
+        }
+
+        textToSpeech = engine
+
+        onDispose {
+            engine.stop()
+            engine.shutdown()
+            textToSpeech = null
+            ttsReady = false
+        }
+    }
+
+    // Reconhecedor de voz do Android.
+    val speechRecognizer = remember(context) {
+
+        if (SpeechRecognizer.isRecognitionAvailable(context)) {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        } else {
+            null
+        }
+    }
+
+    // Configuração do reconhecimento de fala.
+    DisposableEffect(speechRecognizer) {
+
+        val listener = object : RecognitionListener {
+
+            override fun onReadyForSpeech(params: Bundle?) {
+                status = "ESCUTANDO..."
+                isListening = true
+            }
+
+            override fun onBeginningOfSpeech() {
+                status = "OUVINDO SUA VOZ..."
+            }
+
+            override fun onRmsChanged(rmsdB: Float) {}
+
+            override fun onBufferReceived(buffer: ByteArray?) {}
+
+            override fun onEndOfSpeech() {
+                status = "PROCESSANDO..."
+                isListening = false
+            }
+
+            override fun onError(error: Int) {
+
+                isListening = false
+
+                status = when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH ->
+                        "NÃO ENTENDI. TENTE NOVAMENTE."
+
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                        "NENHUMA FALA DETECTADA."
+
+                    SpeechRecognizer.ERROR_NETWORK ->
+                        "ERRO DE CONEXÃO."
+
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                        "PERMISSÃO DE MICROFONE NECESSÁRIA."
+
+                    else ->
+                        "RECONHECIMENTO INDISPONÍVEL."
+                }
+            }
+
+            override fun onResults(results: Bundle?) {
+
+                isListening = false
+
+                val result = results
+                    ?.getStringArrayList(
+                        SpeechRecognizer.RESULTS_RECOGNITION
+                    )
+                    ?.firstOrNull()
+
+                if (!result.isNullOrBlank()) {
+
+                    recognizedText = result
+                    status = "COMANDO RECEBIDO"
+
+                    if (ttsReady) {
+                        textToSpeech?.speak(
+                            "Entendido. Você disse: $result",
+                            TextToSpeech.QUEUE_FLUSH,
+                            null,
+                            "jarvis_response"
+                        )
+                    }
+
+                } else {
+                    status = "NÃO FOI POSSÍVEL RECONHECER."
+                }
+            }
+
+            override fun onPartialResults(partialResults: Bundle?) {
+
+                val partial = partialResults
+                    ?.getStringArrayList(
+                        SpeechRecognizer.RESULTS_RECOGNITION
+                    )
+                    ?.firstOrNull()
+
+                if (!partial.isNullOrBlank()) {
+                    recognizedText = partial
+                }
+            }
+
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        }
+
+        speechRecognizer?.setRecognitionListener(listener)
+
+        if (speechRecognizer == null) {
+            status = "RECONHECIMENTO INDISPONÍVEL."
+        }
+
+        onDispose {
+            speechRecognizer?.cancel()
+            speechRecognizer?.destroy()
+        }
+    }
+
+    // Iniciar reconhecimento.
+    val startListening: () -> Unit = {
+
+        if (speechRecognizer != null) {
+
+            try {
+
+                recognizedText = ""
+                status = "INICIANDO ESCUTA..."
+
+                val intent = Intent(
+                    RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+                ).apply {
+
+                    putExtra(
+                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                    )
+
+                    putExtra(
+                        RecognizerIntent.EXTRA_LANGUAGE,
+                        "pt-BR"
+                    )
+
+                    putExtra(
+                        RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,
+                        "pt-BR"
+                    )
+
+                    putExtra(
+                        RecognizerIntent.EXTRA_PARTIAL_RESULTS,
+                        true
+                    )
+
+                    putExtra(
+                        RecognizerIntent.EXTRA_MAX_RESULTS,
+                        3
+                    )
+                }
+
+                speechRecognizer.startListening(intent)
+
+            } catch (exception: Exception) {
+
+                isListening = false
+                status = "NÃO FOI POSSÍVEL INICIAR O MICROFONE."
+            }
+
+        } else {
+            status = "RECONHECIMENTO INDISPONÍVEL."
+        }
+    }
+
+    // Solicitação da permissão do microfone.
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+
+        hasPermission = granted
+
+        if (granted) {
+            pendingStart = true
+        } else {
+            status = "PERMISSÃO DE MICROFONE NEGADA."
+        }
+    }
+
+    LaunchedEffect(hasPermission, pendingStart) {
+
+        if (hasPermission && pendingStart) {
+
+            pendingStart = false
+            startListening()
+        }
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = Color(0xFF03040A)
@@ -76,41 +345,80 @@ fun JarvisInterface() {
 
             val stageSize = minOf(maxWidth * 0.75f, 380.dp)
 
-            // UNIVERSO ESPACIAL
             SpaceBackground(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // TÍTULO SUPERIOR
-            Text(
-                text = "UNIVERSO RGB",
-                color = Color(0xFFB9C7E8),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Light,
-                letterSpacing = 7.sp,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = maxHeight * 0.08f)
-            )
-
-            // NÚCLEO RGB CENTRAL
+            // Triângulo RGB original.
             TriangleCore(
                 modifier = Modifier
                     .size(stageSize)
                     .align(Alignment.Center)
             )
 
-            // LEGENDA INFERIOR
-            Text(
-                text = "NÚCLEO RGB · FLUXO CONTÍNUO",
-                color = Color(0xFF8795B5),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Light,
-                letterSpacing = 5.sp,
+            // Área de interação por voz.
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = maxHeight * 0.09f)
-            )
+                    .padding(
+                        bottom = maxHeight * 0.055f
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+
+                Text(
+                    text = status,
+                    color = Color(0xFFB9C7E8),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = 3.sp
+                )
+
+                if (recognizedText.isNotBlank()) {
+
+                    Text(
+                        text = recognizedText,
+                        color = Color(0xFF8795B5),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Light
+                    )
+                }
+
+                Button(
+                    onClick = {
+
+                        if (isListening) {
+
+                            speechRecognizer?.cancel()
+                            isListening = false
+                            status = "ESCUTA INTERROMPIDA."
+
+                        } else {
+
+                            textToSpeech?.stop()
+
+                            if (hasPermission) {
+                                startListening()
+                            } else {
+                                permissionLauncher.launch(
+                                    Manifest.permission.RECORD_AUDIO
+                                )
+                            }
+                        }
+                    }
+                ) {
+
+                    Text(
+                        text = if (isListening) {
+                            "INTERROMPER ESCUTA"
+                        } else {
+                            "FALAR COM JARVIS"
+                        },
+                        letterSpacing = 1.5.sp
+                    )
+                }
+            }
         }
     }
 }
@@ -182,10 +490,8 @@ private fun SpaceBackground(
         }
     ) {
 
-        // Fundo espacial
         drawRect(Color(0xFF03040A))
 
-        // Nebulosa central
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -200,7 +506,6 @@ private fun SpaceBackground(
             )
         )
 
-        // Iluminação azul
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -215,7 +520,6 @@ private fun SpaceBackground(
             )
         )
 
-        // Iluminação violeta
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -230,7 +534,6 @@ private fun SpaceBackground(
             )
         )
 
-        // Estrelas com brilho pulsante
         stars.forEach { star ->
 
             val opacity =
@@ -252,7 +555,7 @@ private fun SpaceBackground(
 }
 
 /* =========================================
-   NÚCLEO RGB
+   TRIÂNGULO RGB
    ESPECTRO COMPLETO E CONTÍNUO
    Inferior esquerdo → superior direito
 ========================================= */
@@ -266,8 +569,6 @@ fun TriangleCore(
         label = "RGB Core Animation"
     )
 
-    // Fluxo contínuo de 40 segundos.
-    // Não existe movimento de retorno.
     val movement by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -281,9 +582,6 @@ fun TriangleCore(
         label = "RGB Diagonal Flow"
     )
 
-    // Espectro RGB ampliado.
-    // A primeira e a última cor são iguais
-    // para eliminar emendas na repetição.
     val colorStops = arrayOf(
 
         0.000f to Color(0xFF005AFF),
@@ -310,13 +608,11 @@ fun TriangleCore(
         val left = (size.width - triangleWidth) / 2f
         val top = (size.height - triangleHeight) / 2f
 
-        // Movimento diagonal preservado.
         val diagonalMovement = Offset(
             x = triangleWidth * movement,
             y = -triangleHeight * movement
         )
 
-        // Gradiente diagonal com espectro RGB completo.
         val gradient = Brush.linearGradient(
             colorStops = colorStops,
 
@@ -333,7 +629,6 @@ fun TriangleCore(
             tileMode = TileMode.Repeated
         )
 
-        // Geometria original do triângulo.
         val triangle = Path().apply {
 
             moveTo(
@@ -354,7 +649,6 @@ fun TriangleCore(
             close()
         }
 
-        // Iluminação externa ciano
         drawPath(
             path = triangle,
             color = Color(0xFF00DCFF).copy(alpha = 0.13f),
@@ -363,7 +657,6 @@ fun TriangleCore(
             )
         )
 
-        // Iluminação externa violeta
         drawPath(
             path = triangle,
             color = Color(0xFF8200FF).copy(alpha = 0.10f),
@@ -372,7 +665,6 @@ fun TriangleCore(
             )
         )
 
-        // Preenchimento RGB contínuo.
         clipPath(triangle) {
 
             drawRect(
