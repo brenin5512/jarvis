@@ -84,8 +84,6 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(3, 4, 10)
         window.navigationBarColor = android.graphics.Color.rgb(3, 4, 10)
 
-        // Inicialização do Firebase e App Check para testes.
-        // O provedor Debug deve ser usado somente durante desenvolvimento/testes.
         try {
             FirebaseApp.initializeApp(this)
 
@@ -227,9 +225,9 @@ fun JarvisInterface() {
                         engine.voice = maleVoice
                     }
 
-                    // Tom mais grave como alternativa.
-                    engine.setPitch(0.82f)
-                    engine.setSpeechRate(0.94f)
+                    // Voz mais grave, suave e pausada.
+                    engine.setPitch(0.78f)
+                    engine.setSpeechRate(0.88f)
 
                     ttsReady = true
 
