@@ -1,9 +1,11 @@
+
 package br.com.jarvis
 
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -58,12 +60,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.Tool
+import com.google.firebase.ai.type.*
 import com.google.firebase.ai.ai
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
-import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 import java.util.Locale
@@ -71,9 +74,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.random.Random
-
 import android.util.Log
-
 
 class MainActivity : ComponentActivity() {
 
@@ -159,13 +160,23 @@ fun JarvisInterface() {
         mutableStateOf<TextToSpeech?>(null)
     }
 
+    // Configuração de raciocínio LOW para reduzir a latência.
+    val generationConfig = remember {
+        generationConfig {
+            thinkingConfig = thinkingConfig {
+                thinkingLevel = ThinkingLevel.LOW
+            }
+        }
+    }
+
     // Modelo Gemini com ferramenta de leitura de URLs.
-    val generativeModel = remember {
+    val generativeModel = remember(generationConfig) {
 
         Firebase.ai(
             backend = GenerativeBackend.googleAI()
         ).generativeModel(
             modelName = "gemini-3.8-flash",
+            generationConfig = generationConfig,
             tools = listOf(
                 Tool.urlContext()
             )
@@ -374,7 +385,23 @@ fun JarvisInterface() {
                             }
                         }
 
+                        // Medição do tempo real da consulta ao Gemini.
+                        val requestStartedAt = SystemClock.elapsedRealtime()
+
+                        Log.i(
+                            "JARVIS_GEMINI",
+                            "Iniciando consulta ao Gemini."
+                        )
+
                         val result = chat.sendMessage(prompt)
+
+                        val elapsedTime =
+                            SystemClock.elapsedRealtime() - requestStartedAt
+
+                        Log.i(
+                            "JARVIS_GEMINI",
+                            "Resposta recebida em ${elapsedTime} ms."
+                        )
 
                         val answer = result.text
                             ?.trim()
