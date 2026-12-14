@@ -160,22 +160,22 @@ fun JarvisInterface() {
         mutableStateOf<TextToSpeech?>(null)
     }
 
-    // Configuração de raciocínio LOW para reduzir a latência.
+    // Configuração de raciocínio MINIMAL para reduzir a latência.
     val generationConfig = remember {
         generationConfig {
             thinkingConfig = thinkingConfig {
-                thinkingLevel = ThinkingLevel.LOW
+                thinkingLevel = ThinkingLevel.MINIMAL
             }
         }
     }
 
-    // Modelo Gemini com ferramenta de leitura de URLs.
+    // Modelo Gemini Flash-Lite com ferramenta de leitura de URLs.
     val generativeModel = remember(generationConfig) {
 
         Firebase.ai(
             backend = GenerativeBackend.googleAI()
         ).generativeModel(
-            modelName = "gemini-3.8-flash",
+            modelName = "gemini-3.5-flash-lite",
             generationConfig = generationConfig,
             tools = listOf(
                 Tool.urlContext()
